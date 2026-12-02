@@ -102,9 +102,12 @@ async def receive_invoice_from_accounting(payload: ExternalInvoicePayload, notif
         order_number = f"ORD-{payload.invoice_number.replace('INV-', '')}"
 
         is_daftra = (payload.source_system == "دفترة (Daftra)")
+        florist_deferred = False
+        florist_notify_at_val = None
         if is_daftra:
             driver_id = None
             florist_id = None
+            avail_florist = None
             initial_order_status = "delivered"
             initial_acceptance = "accepted"
             order_type_val = "daftra_sale"
@@ -116,11 +119,17 @@ async def receive_invoice_from_accounting(payload: ExternalInvoicePayload, notif
             driver_id = avail_driver[0] if avail_driver else None
 
             from routes.employees import get_best_available_florist
+            from routes.orders import is_within_working_hours, get_next_shift_start_utc
             avail_florist = get_best_available_florist(cursor)
             florist_id = avail_florist['id'] if avail_florist else None
 
             initial_order_status = "delivered" if (issue_date < today_str or payload.payment_status == "paid") else "new"
-            initial_acceptance = "accepted" if initial_order_status == "delivered" else "pending"
+            if initial_order_status == "new" and florist_id and not is_within_working_hours():
+                initial_acceptance = "deferred_to_shift"
+                florist_notify_at_val = get_next_shift_start_utc().strftime("%Y-%m-%d %H:%M:%S")
+                florist_deferred = True
+            else:
+                initial_acceptance = "accepted" if initial_order_status == "delivered" else "pending"
             order_type_val = "regular"
             delivered_at_val = datetime.now().strftime("%Y-%m-%d %H:%M:%S") if initial_order_status == "delivered" else None
 
@@ -131,8 +140,8 @@ async def receive_invoice_from_accounting(payload: ExternalInvoicePayload, notif
             card_message, delivery_date, delivery_time_slot, driver_id, florist_id,
             status, subtotal, delivery_fee, discount, tax, total_amount,
             payment_status, payment_method, notes, acceptance_status, florist_reminder_count,
-            order_type, delivered_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'مسائي (4ع - 8م)', ?, ?, ?, ?, 0.0, 0.0, ?, ?, ?, ?, ?, ?, 99, ?, ?)
+            order_type, delivered_at, florist_notify_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'مسائي (4ع - 8م)', ?, ?, ?, ?, 0.0, 0.0, ?, ?, ?, ?, ?, ?, 99, ?, ?, ?)
         """, (
             order_number, customer_id, payload.customer_name, payload.customer_phone,
             payload.recipient_name or payload.customer_name,
@@ -142,7 +151,7 @@ async def receive_invoice_from_accounting(payload: ExternalInvoicePayload, notif
             issue_date, driver_id, florist_id, initial_order_status, payload.subtotal, payload.tax_amount or 0.0,
             payload.total_amount, payload.payment_status, payload.payment_method or "pos",
             f"مرجع مبيعات دفترة (منتهية ومكتملة). ملاحظات: {payload.notes or '-'}" if is_daftra else f"تم الإصدار عبر: {payload.source_system}. ملاحظات: {payload.notes or '-'}",
-            initial_acceptance, order_type_val, delivered_at_val
+            initial_acceptance, order_type_val, delivered_at_val, florist_notify_at_val
         ))
         order_id = cursor.lastrowid
 
@@ -224,8 +233,8 @@ async def receive_invoice_from_accounting(payload: ExternalInvoicePayload, notif
                     VALUES (?, ?, 'outbound', 'driver_alert', ?, 'delivered', ?)
                     """, (driver_row['phone'], driver_row['name'], driver_msg, order_id))
 
-            # If florist assigned, notify florist on WhatsApp
-            if florist_id and avail_florist:
+            # If florist assigned and within working hours, notify florist on WhatsApp
+            if florist_id and avail_florist and not florist_deferred:
                 items_summary = " + ".join([f"{it.quantity}x {it.name}" for it in payload.items]) if payload.items else "تنسيق ورد"
                 florist_msg = (
                     f"🌸 مهمة تنسيق ورد جديد\n"

@@ -14,6 +14,12 @@ _DASH_CACHE_TTL = 3.0  # 3 seconds cache
 
 @router.get("/stats")
 def get_dashboard_stats(florist_id: Optional[int] = None):
+    try:
+        from routes.orders import maybe_release_deferred_orders
+        maybe_release_deferred_orders()
+    except Exception:
+        pass
+
     cache_key = f"dash:{florist_id}"
     now_ts = time.time()
     if cache_key in _DASH_CACHE:
@@ -28,13 +34,13 @@ def get_dashboard_stats(florist_id: Optional[int] = None):
 
     # If florist_id is specified (Florist view), filter orders by their ID and hide financial/accounting totals
     if florist_id:
-        # Today's orders for this florist
-        cursor.execute("SELECT COUNT(*) FROM orders WHERE delivery_date = ? AND status != 'cancelled' AND florist_id = ?", (today_str, florist_id))
+        # Today's orders for this florist (exclude orders deferred outside working hours)
+        cursor.execute("SELECT COUNT(*) FROM orders WHERE delivery_date = ? AND status != 'cancelled' AND florist_id = ? AND COALESCE(acceptance_status, '') != 'deferred_to_shift'", (today_str, florist_id))
         today_orders_count = int(cursor.fetchone()[0])
         today_sales = 0.0
 
         # Monthly orders for this florist
-        cursor.execute("SELECT COUNT(*) FROM orders WHERE delivery_date LIKE ? AND status != 'cancelled' AND florist_id = ?", (f"{month_prefix}%", florist_id))
+        cursor.execute("SELECT COUNT(*) FROM orders WHERE delivery_date LIKE ? AND status != 'cancelled' AND florist_id = ? AND COALESCE(acceptance_status, '') != 'deferred_to_shift'", (f"{month_prefix}%", florist_id))
         monthly_orders_count = int(cursor.fetchone()[0])
         monthly_sales = 0.0
 
@@ -45,7 +51,7 @@ def get_dashboard_stats(florist_id: Optional[int] = None):
 
         # Status breakdown for this florist only
         cursor.execute("""
-        SELECT status, COUNT(*) FROM orders WHERE florist_id = ? GROUP BY status
+        SELECT status, COUNT(*) FROM orders WHERE florist_id = ? AND COALESCE(acceptance_status, '') != 'deferred_to_shift' GROUP BY status
         """, (florist_id,))
         status_counts = {"new": 0, "preparing": 0, "ready": 0, "out_for_delivery": 0, "delivered": 0, "cancelled": 0}
         for row in cursor.fetchall():
@@ -57,7 +63,7 @@ def get_dashboard_stats(florist_id: Optional[int] = None):
                o.total_amount, o.status, o.payment_status, o.order_type, o.event_name, d.name as driver_name
         FROM orders o
         LEFT JOIN drivers d ON o.driver_id = d.id
-        WHERE o.status NOT IN ('delivered', 'cancelled') AND o.florist_id = ?
+        WHERE o.status NOT IN ('delivered', 'cancelled') AND o.florist_id = ? AND COALESCE(o.acceptance_status, '') != 'deferred_to_shift'
         ORDER BY CASE WHEN o.delivery_date = ? THEN 0 ELSE 1 END, o.delivery_date ASC, o.id DESC
         LIMIT 15
         """, (florist_id, today_str))

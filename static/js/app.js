@@ -209,6 +209,30 @@ function getFloristAcceptanceSlaHtml(o) {
         return '';
     }
 
+    // Deferred outside working hours (1:00 PM - 11:00 PM KSA)
+    if (o.acceptance_status === 'deferred_to_shift') {
+        let notifyLabel = '1:00 ظهراً';
+        if (o.florist_notify_at) {
+            const nd = parseUtcDate(o.florist_notify_at);
+            if (nd) {
+                const nParts = getRiyadhDateParts(nd, false);
+                const nowParts = getRiyadhDateParts(new Date(), true);
+                if (nParts.day === nowParts.day && nParts.month === nowParts.month) {
+                    notifyLabel = 'اليوم 1:00 ظهراً';
+                } else {
+                    notifyLabel = 'غداً 1:00 ظهراً';
+                }
+            }
+        }
+        return `
+            <div class="mt-1">
+                <span class="inline-flex items-center gap-1 text-[10px] bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold px-2 py-0.5 rounded-lg shadow-2xs" title="الطلب خارج أوقات الدوام (1 ظهراً - 11 مساءً) وسيصل للمنسق تلقائياً مع إشعار الواتساب عند بداية الدوام">
+                    <span>🕐 يصل للمنسق بداية الدوام (${notifyLabel})</span>
+                </span>
+            </div>
+        `;
+    }
+
     // Check if future scheduled order
     const todayStr = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD
     if (o.acceptance_status === 'scheduled' || (o.delivery_date && o.delivery_date > todayStr)) {
@@ -236,6 +260,18 @@ function getFloristAcceptanceSlaHtml(o) {
             <div class="mt-1">
                 <span class="inline-flex items-center gap-1 text-[10px] bg-rose-50 text-rose-800 border border-rose-200 font-bold px-2 py-0.5 rounded-lg shadow-2xs" title="يتطلب متابعة مباشرة من الإدارة">
                     <span>⚠️ متابعة الإدارة يدوياً</span>
+                </span>
+            </div>
+        `;
+    }
+
+    // Pause SLA countdown display outside working hours (1:00 PM - 11:00 PM Riyadh)
+    const nowRiyadh = getRiyadhDateParts(new Date(), true);
+    if (nowRiyadh.hours < 13 || nowRiyadh.hours >= 23) {
+        return `
+            <div class="mt-1">
+                <span class="inline-flex items-center gap-1 text-[10px] bg-slate-100 text-slate-700 border border-slate-300 font-bold px-2 py-0.5 rounded-lg shadow-2xs" title="أوقات الدوام من 1 ظهراً حتى 11 مساءً - يتوقف العداد تلقائياً خارج الدوام">
+                    <span>⏸️ متوقف خارج أوقات العمل (1م - 11م)</span>
                 </span>
             </div>
         `;
@@ -3441,7 +3477,11 @@ async function handleCreateOrder(event) {
 
                 let alertMsg = `✓ تم إنشاء الطلب بنجاح برقم: ${result.order_number}`;
                 if (result.assigned_florist) {
-                    alertMsg += `\nتم إرسال مهمة التنسيق للمنسق (${result.assigned_florist.name}) عبر الواتساب بنجاح 🌸`;
+                    if (result.florist_deferred) {
+                        alertMsg += `\n🕐 لأن الوقت حالياً خارج أوقات الدوام (1 ظهراً - 11 مساءً)، تم جدولة الطلب للمنسق (${result.assigned_florist.name}) وسيصله تلقائياً مع إشعار الواتساب ${result.florist_notify_label || 'بداية الدوام (1:00 ظهراً)'} 🌸`;
+                    } else {
+                        alertMsg += `\nتم إرسال مهمة التنسيق للمنسق (${result.assigned_florist.name}) عبر الواتساب بنجاح 🌸`;
+                    }
                 }
                 alert(alertMsg);
             } else {
@@ -4512,7 +4552,11 @@ async function promptAssignFlorist(orderId) {
             const data = await assignRes.json();
             if (data.success) {
                 loadOrders();
-                alert(`✓ تم إسناد تجهيز الطلب للمنسق: ${florist.name}`);
+                if (data.florist_deferred) {
+                    alert(`✓ تم إسناد الطلب للمنسق (${florist.name})\n🕐 لأن الوقت حالياً خارج أوقات الدوام (1 ظهراً - 11 مساءً)، سيصل الطلب وإشعار الواتساب للمنسق تلقائياً ${data.florist_notify_label || 'بداية الدوام (1:00 ظهراً)'} 🌸`);
+                } else {
+                    alert(`✓ تم إسناد تجهيز الطلب للمنسق: ${florist.name}`);
+                }
             } else {
                 alert(data.detail || "حدث خطأ");
             }

@@ -313,6 +313,8 @@ def init_db():
         cursor.execute("ALTER TABLE orders ADD COLUMN materials_used TEXT")
     if "materials_notes" not in columns:
         cursor.execute("ALTER TABLE orders ADD COLUMN materials_notes TEXT")
+    if "florist_notify_at" not in columns:
+        cursor.execute("ALTER TABLE orders ADD COLUMN florist_notify_at TIMESTAMP")
 
     # Backfill florist_assigned_at for existing orders assigned to florists
     try:
