@@ -837,8 +837,6 @@ def update_order_status(order_id: int, payload: OrderStatusUpdateSchema):
             f".\n"
             f"من اليوم أنت جزء من نبت | Nabt 🌱"
         )
-    elif new_status == "ready":
-        msg = f"تم تجهيز وتنسيق طلبكم الفاخر من الورد للطلب #{order['order_number']} وهي جاهزة للانطلاق للتسليم 🌸✨"
     elif new_status == "out_for_delivery":
         # المرحلة الثانية: استلام المندوب للطلب (بالطريق للتوصيل)
         msg = (
