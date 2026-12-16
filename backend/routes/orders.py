@@ -21,6 +21,7 @@ WORK_SHIFT_START_HOUR = 13  # 1:00 PM KSA (10:00 AM UTC)
 WORK_SHIFT_END_HOUR = 23    # 11:00 PM KSA (08:00 PM UTC)
 
 _DEFERRED_RELEASE_LOCK = threading.Lock()
+_REMINDER_24H_LOCK = threading.Lock()
 _LAST_DEFERRED_CHECK_TS = 0.0
 
 def get_ksa_now(now_utc: Optional[datetime] = None) -> datetime:
@@ -227,6 +228,143 @@ def release_deferred_shift_orders(now_utc: Optional[datetime] = None):
 
     return released_actions
 
+def build_florist_24h_reminder_message(order_data: dict, florist_name: str, items_list: list) -> str:
+    items_summary = " + ".join([
+        f"{it['quantity']}x {it['product_name']}" if isinstance(it, dict) else f"{it.quantity}x {it.product_name}"
+        for it in items_list
+    ]) if items_list else "تنسيق ورد"
+    flower_colors_text = order_data.get("flower_colors") or "تنسيق قياسي أنيق"
+    card_text = order_data.get("card_message") or "بدون كرت إهداء"
+    slot_text = order_data.get("delivery_time_slot") or "مسائي (4ع - 8م)"
+    clean_slot = slot_text.strip()
+    if clean_slot.startswith("(") and clean_slot.endswith(")"):
+        clean_slot = clean_slot[1:-1].strip()
+    notes_text = order_data.get("notes") or "تنسيق قياسي أنيق"
+
+    ref_imgs = order_data.get("reference_images") or []
+    if isinstance(ref_imgs, str):
+        try:
+            ref_imgs = json.loads(ref_imgs)
+        except Exception:
+            ref_imgs = [ref_imgs] if ref_imgs else []
+    ref_count = len(ref_imgs)
+    if ref_count > 1:
+        ref_text = f"مرفق {ref_count} صور مرجعية في السيستم افتح تفاصيل الطلب لمطابقتها!"
+    elif order_data.get("reference_image") or ref_count == 1:
+        ref_text = "مرفقة في السيستم افتح تفاصيل الطلب لمطابقتها!"
+    else:
+        ref_text = "بدون صورة (تنسيق نبت القياسي)"
+
+    event_info = ""
+    if (order_data.get("order_type") == "large_event") or order_data.get("event_name"):
+        event_info = f"• ✨ تصنيف الطلبية: طلب خاص ({order_data.get('event_name') or 'مناسبة خاصة'})\n"
+        if order_data.get("event_venue"):
+            event_info += f"• 📍 موقع الفعالية/القاعة: {order_data.get('event_venue')}\n"
+
+    return (
+        f"⏰ تذكير بطلب مجدول (متبقي 24 ساعة على الموعد) 🌸\n"
+        f"مرحباً يا فنان {florist_name}\n"
+        f"نذكّرك بأن لديك طلب مجدول موعد تسليمه غداً:\n"
+        f"• رقم الطلب: #{order_data.get('order_number')}\n"
+        f"{event_info}"
+        f"• تفاصيل الطلب: {items_summary}\n"
+        f"• 🎨 ألوان الورد والتغليف: {flower_colors_text}\n"
+        f"• كرت الإهداء: \"{card_text}\"\n"
+        f"• موعد التسليم: غداً {order_data.get('delivery_date')} ({clean_slot})\n"
+        f"• ملاحظات التجهيز: {notes_text}\n"
+        f"• 📸 صور مرجعية: {ref_text}\n\n"
+        f"يرجى الاستعداد وتجهيز الورد والمواد اللازمة ليكون جاهزاً بوقته! 💐✨"
+    )
+
+def send_upcoming_24h_florist_reminders(now_utc: Optional[datetime] = None):
+    """
+    Sends a one-time WhatsApp reminder to the assigned florist 24 hours before
+    a future/scheduled order's delivery_date (i.e. on the day before delivery,
+    during working hours 1:00 PM - 11:00 PM KSA).
+    Only applies to orders created/assigned prior to today so freshly created
+    next-day orders don't receive an immediate duplicate message.
+    """
+    now_dt = now_utc or datetime.now(timezone.utc)
+    if now_dt.tzinfo is None:
+        now_dt = now_dt.replace(tzinfo=timezone.utc)
+    if not is_within_working_hours(now_dt):
+        return []
+
+    ksa_now = get_ksa_now(now_dt)
+    today_ksa = ksa_now.strftime("%Y-%m-%d")
+    tomorrow_ksa = (ksa_now + timedelta(days=1)).strftime("%Y-%m-%d")
+    now_utc_str = now_dt.strftime("%Y-%m-%d %H:%M:%S")
+
+    reminded_actions = []
+    messages_to_dispatch = []
+
+    with _REMINDER_24H_LOCK:
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT o.*, e.name as current_florist_name, e.phone as current_florist_phone
+            FROM orders o
+            JOIN employees e ON o.florist_id = e.id
+            WHERE o.status IN ('new', 'preparing')
+              AND o.florist_id IS NOT NULL
+              AND COALESCE(o.acceptance_status, '') != 'deferred_to_shift'
+              AND o.florist_24h_reminded_at IS NULL
+              AND o.delivery_date = ?
+        """, (tomorrow_ksa,))
+        rows = cursor.fetchall()
+
+        for row in rows:
+            ord_dict = dict(row)
+            order_id = ord_dict["id"]
+
+            # Skip if this order was created/assigned today (florist already just got the dispatch today)
+            ref_time_str = ord_dict.get("florist_assigned_at") or ord_dict.get("received_at") or ord_dict.get("created_at")
+            ref_dt = parse_db_utc(ref_time_str)
+            if ref_dt and get_ksa_now(ref_dt).strftime("%Y-%m-%d") >= today_ksa:
+                continue
+
+            cursor.execute("""
+                UPDATE orders
+                SET florist_24h_reminded_at = ?,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE id = ? AND florist_24h_reminded_at IS NULL
+            """, (now_utc_str, order_id))
+            if cursor.rowcount == 0:
+                continue
+
+            cursor.execute("SELECT product_name, quantity FROM order_items WHERE order_id = ?", (order_id,))
+            o_items = [dict(it) for it in cursor.fetchall()]
+
+            florist_name = ord_dict.get("current_florist_name") or "المنسق"
+            florist_phone = ord_dict.get("current_florist_phone")
+            reminder_msg = build_florist_24h_reminder_message(ord_dict, florist_name, o_items)
+
+            if florist_phone:
+                cursor.execute("""
+                    INSERT INTO whatsapp_messages (recipient_phone, recipient_name, direction, message_type, content, status, related_order_id)
+                    VALUES (?, ?, 'outbound', 'florist_alert', ?, 'delivered', ?)
+                """, (florist_phone, florist_name, reminder_msg, order_id))
+                messages_to_dispatch.append((florist_phone, reminder_msg))
+
+            reminded_actions.append({
+                "order_id": order_id,
+                "order_number": ord_dict.get("order_number"),
+                "action": "24h_reminder_sent",
+                "florist": florist_name
+            })
+
+        if reminded_actions:
+            conn.commit()
+        conn.close()
+
+    for phone, msg in messages_to_dispatch:
+        try:
+            dispatch_via_gateway_if_configured(phone, msg)
+        except Exception as e:
+            print(f"[24h Florist Reminder WhatsApp Error]: {e}")
+
+    return reminded_actions
+
 def maybe_release_deferred_orders():
     global _LAST_DEFERRED_CHECK_TS
     if not is_within_working_hours():
@@ -239,6 +377,10 @@ def maybe_release_deferred_orders():
         release_deferred_shift_orders()
     except Exception as e:
         print(f"[Deferred Shift Release Error]: {e}")
+    try:
+        send_upcoming_24h_florist_reminders()
+    except Exception as e:
+        print(f"[24h Florist Reminder Error]: {e}")
 
 class OrderItemSchema(BaseModel):
     product_id: Optional[int] = None
@@ -994,6 +1136,7 @@ def assign_florist(order_id: int, payload: AssignFloristSchema):
         florist_notify_at = ?,
         florist_reminder_count = 0, 
         florist_reminded_at = NULL, 
+        florist_24h_reminded_at = NULL,
         acceptance_status = ?,
         updated_at = CURRENT_TIMESTAMP 
     WHERE id = ?
@@ -1115,7 +1258,7 @@ def update_order(order_id: int, payload: OrderCreateSchema):
     primary_ref_img = ref_imgs[0] if ref_imgs else payload.reference_image
     ref_imgs_json = json.dumps(ref_imgs, ensure_ascii=False) if ref_imgs else None
 
-    # Reset florist timer if florist changed
+    # Reset florist timer if florist changed (or reset 24h reminder if delivery_date changed)
     florist_reset_clause = ""
     extra_params = []
     if new_florist_id and new_florist_id != old_florist_id:
@@ -1124,12 +1267,14 @@ def update_order(order_id: int, payload: OrderCreateSchema):
         is_future_order = bool(payload.delivery_date and payload.delivery_date > today_ksa)
         if not is_within_working_hours(now_utc):
             next_shift_str = get_next_shift_start_utc(now_utc).strftime("%Y-%m-%d %H:%M:%S")
-            florist_reset_clause = ", florist_assigned_at = ?, florist_notify_at = ?, florist_reminder_count = 0, florist_reminded_at = NULL, previous_florist_id = NULL, acceptance_status = 'deferred_to_shift'"
+            florist_reset_clause = ", florist_assigned_at = ?, florist_notify_at = ?, florist_reminder_count = 0, florist_reminded_at = NULL, florist_24h_reminded_at = NULL, previous_florist_id = NULL, acceptance_status = 'deferred_to_shift'"
             extra_params = [next_shift_str, next_shift_str]
         else:
             new_acc = 'scheduled' if is_future_order else 'pending'
-            florist_reset_clause = ", florist_assigned_at = CURRENT_TIMESTAMP, florist_notify_at = NULL, florist_reminder_count = 0, florist_reminded_at = NULL, previous_florist_id = NULL, acceptance_status = ?"
+            florist_reset_clause = ", florist_assigned_at = CURRENT_TIMESTAMP, florist_notify_at = NULL, florist_reminder_count = 0, florist_reminded_at = NULL, florist_24h_reminded_at = NULL, previous_florist_id = NULL, acceptance_status = ?"
             extra_params = [new_acc]
+    elif payload.delivery_date and payload.delivery_date != orig_order.get('delivery_date'):
+        florist_reset_clause = ", florist_24h_reminded_at = NULL"
 
     # 5. Update Order
     update_sql = f"""
@@ -1528,6 +1673,9 @@ def check_and_process_florist_timeouts():
 
     # 1. Release any orders deferred from outside working hours now that shift has started (1:00 PM KSA)
     actions_taken = list(release_deferred_shift_orders(now_utc))
+
+    # 1.5. Send 24-hour advance WhatsApp reminders to florists for tomorrow's scheduled orders
+    actions_taken.extend(send_upcoming_24h_florist_reminders(now_utc))
 
     conn = get_db()
     cursor = conn.cursor()
