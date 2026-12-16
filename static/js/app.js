@@ -828,9 +828,18 @@ async function loadDashboardData() {
                         <td class="py-2.5 px-3 font-black text-slate-900">${currentUser && currentUser.role === 'florist' ? '-' : `${o.total_amount} ر.س`}</td>
                         <td class="py-2.5 px-3">${renderStatusBadge(o.status)}</td>
                         <td class="py-2.5 px-3 text-center">
-                            <button onclick="advanceOrderStatus(${o.id}, '${o.status}')" class="text-[11px] bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold px-2.5 py-1 rounded-lg border border-brand-200 cursor-pointer">
-                                ${getNextStatusLabel(o.status)}
-                            </button>
+                            <div class="inline-flex items-center gap-1.5 justify-center">
+                                <button onclick="openOrderDetailModal(${o.id})" title="عرض تفاصيل الطلب" class="p-1 rounded-lg bg-slate-100 hover:bg-olive-100 text-olive-800 border border-slate-200 cursor-pointer">
+                                    <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                                </button>
+                                <button onclick="printOrderDetails(${o.id})" title="طباعة تفاصيل الطلب" class="text-[11px] bg-olive-50 hover:bg-olive-100 text-olive-900 font-bold px-2 py-1 rounded-lg border border-olive-200 cursor-pointer flex items-center gap-1">
+                                    <i data-lucide="printer" class="w-3 h-3"></i>
+                                    <span>طباعة</span>
+                                </button>
+                                <button onclick="advanceOrderStatus(${o.id}, '${o.status}')" class="text-[11px] bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold px-2.5 py-1 rounded-lg border border-brand-200 cursor-pointer">
+                                    ${getNextStatusLabel(o.status)}
+                                </button>
+                            </div>
                         </td>
                     `;
                     tbody.appendChild(tr);
@@ -857,10 +866,15 @@ async function loadDashboardData() {
                             <span>المندوب: <strong>${o.driver_name || 'غير معين'}</strong></span>
                         </div>
                         ${(!currentUser || currentUser.role !== 'florist') ? `<div class="text-xs font-black text-slate-900">${o.total_amount} ر.س</div>` : ''}
-                        <div class="pt-2 border-t border-cream-200/60 flex items-center justify-between">
-                            <button onclick="openOrderDetailModal(${o.id})" class="text-xs text-olive-700 hover:underline font-bold flex items-center gap-1">
-                                <i data-lucide="eye" class="w-3.5 h-3.5"></i> التفاصيل
-                            </button>
+                        <div class="pt-2 border-t border-cream-200/60 flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <button onclick="openOrderDetailModal(${o.id})" class="text-xs text-olive-700 hover:underline font-bold flex items-center gap-1 cursor-pointer">
+                                    <i data-lucide="eye" class="w-3.5 h-3.5"></i> التفاصيل
+                                </button>
+                                <button onclick="printOrderDetails(${o.id})" class="text-xs bg-olive-50 hover:bg-olive-100 text-olive-900 border border-olive-200 px-2 py-1 rounded-lg font-bold flex items-center gap-1 cursor-pointer">
+                                    <i data-lucide="printer" class="w-3 h-3"></i> طباعة
+                                </button>
+                            </div>
                             <button onclick="advanceOrderStatus(${o.id}, '${o.status}')" class="text-xs bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold px-3 py-1.5 rounded-lg border border-brand-200 cursor-pointer">
                                 ${getNextStatusLabel(o.status)}
                             </button>
@@ -910,8 +924,12 @@ async function loadDashboardData() {
                             ${sp.delivery_date} ${sp.delivery_time_slot ? `(${sp.delivery_time_slot})` : ''}
                         </span>
                         <div class="flex items-center gap-1">
-                            <button onclick="openOrderDetail(${sp.id})" class="text-xs bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 px-2 py-1 rounded-lg font-bold flex items-center gap-1 cursor-pointer">
+                            <button onclick="openOrderDetailModal(${sp.id})" class="text-xs bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 px-2 py-1 rounded-lg font-bold flex items-center gap-1 cursor-pointer">
                                 التفاصيل 🔍
+                            </button>
+                            <button onclick="printOrderDetails(${sp.id})" title="طباعة تفاصيل الطلب" class="text-xs bg-olive-800 hover:bg-olive-900 text-white px-2 py-1 rounded-lg font-bold flex items-center gap-1 cursor-pointer">
+                                <i data-lucide="printer" class="w-3 h-3"></i>
+                                <span>طباعة</span>
                             </button>
                             ${sp.customer_phone ? `
                             <button onclick="openWhatsAppChatDirect('${sp.customer_phone}', '${sp.customer_name}', 'أهلاً بك عميلنا العزيز ${sp.customer_name} من نبت للورد 🌸 بخصوص طلبكم الخاص (${eventTitle})')" class="text-emerald-700 bg-white border border-emerald-300 hover:bg-emerald-50 px-2 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer">
@@ -1423,6 +1441,10 @@ async function loadOrders() {
                 <button onclick="openOrderDetailModal(${o.id})" title="عرض تفاصيل الطلب" class="p-1.5 rounded-lg hover:bg-olive-100 text-olive-800 transition-all cursor-pointer">
                     <i data-lucide="eye" class="w-4 h-4"></i>
                 </button>
+                <button onclick="printOrderDetails(${o.id})" title="طباعة تفاصيل الطلب" class="px-2 py-1.5 rounded-lg bg-olive-50 hover:bg-olive-100 text-olive-900 border border-olive-200 transition-all cursor-pointer flex items-center gap-1 text-[11px] font-bold">
+                    <i data-lucide="printer" class="w-3.5 h-3.5 text-olive-700"></i>
+                    <span>طباعة</span>
+                </button>
                 ${(!currentUser || currentUser.role !== 'florist') ? `
                     <button onclick="openEditOrderModal(${o.id})" title="تعديل بيانات الطلب" class="p-1.5 rounded-lg hover:bg-amber-100 text-amber-700 transition-all cursor-pointer">
                         <i data-lucide="edit-3" class="w-4 h-4"></i>
@@ -1432,9 +1454,13 @@ async function loadOrders() {
                     </button>
                 ` : ''}
             ` : `
-                <!-- View details eye icon -->
+                <!-- View details eye icon + Print Order Details button -->
                 <button onclick="openOrderDetailModal(${o.id})" title="عرض تفاصيل الطلب والتوقيتات ومسار التنسيق" class="p-1.5 rounded-lg hover:bg-olive-100 text-olive-800 transition-all cursor-pointer">
                     <i data-lucide="eye" class="w-4 h-4"></i>
+                </button>
+                <button onclick="printOrderDetails(${o.id})" title="طباعة تفاصيل الطلب" class="px-2 py-1.5 rounded-lg bg-olive-50 hover:bg-olive-100 text-olive-900 border border-olive-200 transition-all cursor-pointer flex items-center gap-1 text-[11px] font-bold">
+                    <i data-lucide="printer" class="w-3.5 h-3.5 text-olive-700"></i>
+                    <span>طباعة</span>
                 </button>
 
                 <!-- Edit Order Button -->
@@ -2905,6 +2931,7 @@ async function openOrderDetailModal(orderId) {
         const ord = await res.json();
         currentDetailOrderId = ord.id;
         currentDetailOrderNumber = ord.order_number;
+        currentDetailOrderData = ord;
 
         // 1. Header info
         document.getElementById('detail-order-number-badge').textContent = `#${ord.order_number}`;
@@ -3201,6 +3228,7 @@ async function openOrderDetailModal(orderId) {
 
 let currentDetailOrderId = null;
 let currentDetailOrderNumber = null;
+let currentDetailOrderData = null;
 
 function handleEditFromDetailModal() {
     if (!currentDetailOrderId) return;
@@ -3224,6 +3252,268 @@ function handlePrintFromDetailModal() {
     openInvoicePrintModalByOrder(currentDetailOrderId);
 }
 window.handlePrintFromDetailModal = handlePrintFromDetailModal;
+
+function getOrderStatusArabicLabel(status) {
+    const map = {
+        new: 'طلب جديد',
+        preparing: 'قيد التنسيق والتجهيز',
+        ready: 'جاهز للتسليم',
+        out_for_delivery: 'مع المندوب بالطريق',
+        delivered: 'تم التوصيل',
+        cancelled: 'ملغي'
+    };
+    return map[status] || status || '-';
+}
+
+function renderOrderDetailsPrintSheet(ord) {
+    const sheet = document.getElementById('printable-order-detail-sheet');
+    if (!sheet) return;
+
+    const isFlorist = currentUser && currentUser.role === 'florist';
+    const isLargeEvent = (ord.order_type === 'large_event') || !!(ord.event_name || ord.event_venue);
+    const items = Array.isArray(ord.items) ? ord.items : [];
+    const mats = Array.isArray(ord.materials_used) ? ord.materials_used : [];
+    const allRefs = (Array.isArray(ord.reference_images) && ord.reference_images.length > 0)
+        ? ord.reference_images
+        : (ord.reference_image ? [ord.reference_image] : []);
+
+    const printDateStr = formatGregorianDate(new Date(), true);
+    const receivedAtStr = formatAppDateTime(ord.received_at || ord.created_at) || '-';
+    const prepStartStr = formatAppDateTime(ord.preparing_started_at) || 'قيد الانتظار';
+    const preparedStr = formatAppDateTime(ord.prepared_at) || 'قيد التنسيق';
+    const deliveredStr = formatAppDateTime(ord.delivered_at) || 'لم يُسلّم بعد';
+
+    let paymentLabel = 'غير مسدد (آجل)';
+    let paymentColor = '#b45309';
+    if (ord.payment_status === 'paid') {
+        paymentLabel = 'مسدد بالكامل ✅';
+        paymentColor = '#047857';
+    } else if (ord.payment_status === 'partial') {
+        const paid = Number(ord.paid_amount || 0);
+        const rem = (ord.remaining_amount !== undefined && ord.remaining_amount !== null)
+            ? Number(ord.remaining_amount)
+            : Math.max(0, Number(ord.total_amount || 0) - paid);
+        paymentLabel = `مسدد جزئياً (المدفوع: ${paid.toFixed(2)} ر.س | المتبقي: ${rem.toFixed(2)} ر.س)`;
+        paymentColor = '#1d4ed8';
+    }
+
+    const itemsRowsHtml = items.length > 0
+        ? items.map((it, idx) => `
+            <tr style="border-bottom: 1px solid #e2e8f0;">
+                <td style="padding: 8px 10px; font-weight: 700; color: #1e293b;">${idx + 1}. ${escapeHtml(it.product_name || '-')}</td>
+                <td style="padding: 8px 10px; text-align: center; font-weight: 800; color: #334155;">${escapeHtml(it.quantity || 1)}</td>
+                ${!isFlorist ? `
+                    <td style="padding: 8px 10px; text-align: center; font-family: monospace;">${Number(it.unit_price || 0).toFixed(2)} ر.س</td>
+                    <td style="padding: 8px 10px; text-align: left; font-weight: 800; font-family: monospace;">${Number(it.total_price || 0).toFixed(2)} ر.س</td>
+                ` : ''}
+            </tr>
+        `).join('')
+        : `<tr><td colspan="${isFlorist ? 2 : 4}" style="padding: 12px; text-align: center; color: #94a3b8;">لا توجد بنود مسجلة</td></tr>`;
+
+    const eventHtml = isLargeEvent ? `
+        <div style="background: #fffbeb; border: 1.5px solid #f59e0b; border-radius: 12px; padding: 12px 14px; margin-bottom: 14px;">
+            <div style="font-weight: 900; color: #92400e; font-size: 13px; margin-bottom: 6px;">✨ طلب خاص / مناسبة: ${escapeHtml(ord.event_name || 'مناسبة خاصة')}</div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px; color: #334155;">
+                <div><strong>موقع القاعة / الفعالية:</strong> ${escapeHtml(ord.event_venue || 'غير محدد')}</div>
+                <div><strong>مسؤول الموقع / المنسق:</strong> ${escapeHtml(ord.event_coordinator_contact || 'غير محدد')}</div>
+            </div>
+        </div>
+    ` : '';
+
+    const materialsHtml = (mats.length > 0 || ord.materials_notes) ? `
+        <div style="background: #ecfdf5; border: 1px solid #6ee7b7; border-radius: 12px; padding: 12px 14px; margin-bottom: 14px;">
+            <div style="font-weight: 800; color: #065f46; font-size: 12px; margin-bottom: 6px;">🌸 الورد والمواد المستهلكة فعلياً (سجل المنسق)</div>
+            ${mats.length > 0 ? `
+                <table style="width: 100%; border-collapse: collapse; font-size: 11px; background: #ffffff; border-radius: 8px; overflow: hidden;">
+                    <thead>
+                        <tr style="background: #d1fae5; color: #065f46;">
+                            <th style="padding: 6px 8px; text-align: right;">الورد / المادة</th>
+                            <th style="padding: 6px 8px; text-align: center;">الكمية</th>
+                            <th style="padding: 6px 8px; text-align: center;">الوحدة</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${mats.map(m => `
+                            <tr style="border-top: 1px solid #d1fae5;">
+                                <td style="padding: 6px 8px; font-weight: 700;">${escapeHtml(m.name || '-')}</td>
+                                <td style="padding: 6px 8px; text-align: center; font-weight: 800;">${escapeHtml(m.qty || m.quantity || 1)}</td>
+                                <td style="padding: 6px 8px; text-align: center;">${escapeHtml(m.unit || 'حبة / غصن')}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            ` : ''}
+            ${ord.materials_notes ? `<div style="margin-top: 6px; font-size: 11px; color: #065f46;"><strong>ملاحظة استهلاك:</strong> ${escapeHtml(ord.materials_notes)}</div>` : ''}
+        </div>
+    ` : '';
+
+    const refsHtml = allRefs.length > 0 ? `
+        <div style="border: 1px solid #bae6fd; background: #f0f9ff; border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; page-break-inside: avoid;">
+            <div style="font-weight: 800; color: #0369a1; font-size: 12px; margin-bottom: 8px;">🖼️ الصور المرجعية للتصميم (${allRefs.length})</div>
+            <div style="display: flex; flex-wrap: wrap; gap: 10px;">
+                ${allRefs.map(url => `<img src="${url}" style="width: 110px; height: 110px; object-fit: cover; border-radius: 10px; border: 1px solid #7dd3fc;">`).join('')}
+            </div>
+        </div>
+    ` : '';
+
+    const financialHtml = !isFlorist ? `
+        <div style="background: #23261f; color: #faf5ef; border-radius: 14px; padding: 14px 16px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; gap: 12px; page-break-inside: avoid;">
+            <div style="font-size: 12px; line-height: 1.7;">
+                <div>المبلغ قبل الضريبة: <strong style="font-family: monospace;">${Number(ord.subtotal || 0).toFixed(2)} ر.س</strong> &nbsp;|&nbsp; التوصيل: <strong style="font-family: monospace;">${Number(ord.delivery_fee || 0).toFixed(2)} ر.س</strong> &nbsp;|&nbsp; الخصم: <strong style="font-family: monospace;">${Number(ord.discount || 0).toFixed(2)} ر.س</strong> &nbsp;|&nbsp; الضريبة (15%): <strong style="font-family: monospace;">${Number(ord.tax || 0).toFixed(2)} ر.س</strong></div>
+                <div style="font-size: 16px; font-weight: 900; color: #efba9c; margin-top: 2px;">الإجمالي الشامل: <span style="font-family: monospace;">${Number(ord.total_amount || 0).toFixed(2)} ر.س</span></div>
+            </div>
+            <div style="background: #ffffff; color: ${paymentColor}; padding: 8px 12px; border-radius: 10px; font-size: 11px; font-weight: 800; text-align: center;">
+                ${paymentLabel}
+            </div>
+        </div>
+    ` : '';
+
+    sheet.innerHTML = `
+        <div style="font-family: 'Tajawal', sans-serif; color: #1e293b; max-width: 100%; margin: 0 auto; direction: rtl;">
+            <!-- Header -->
+            <div style="display: flex; justify-content: space-between; align-items: center; background: #23261f; color: #faf5ef; padding: 14px 18px; border-radius: 14px; margin-bottom: 14px;">
+                <div style="display: flex; align-items: center; gap: 12px;">
+                    <img src="/static/images/logo_light.png" alt="نبت" style="height: 44px; width: auto; object-fit: contain;">
+                    <div>
+                        <div style="font-size: 17px; font-weight: 900; letter-spacing: 0.2px;">تفاصيل الطلب | نبت للورد</div>
+                        <div style="font-size: 11px; color: #eedac3;">تاريخ الطباعة: ${escapeHtml(printDateStr)}</div>
+                    </div>
+                </div>
+                <div style="text-align: left;">
+                    <div style="font-family: monospace; font-size: 18px; font-weight: 900; color: #efba9c;">#${escapeHtml(ord.order_number || '-')}</div>
+                    <div style="font-size: 11px; font-weight: 700; color: #ffffff; margin-top: 2px;">الحالة: ${escapeHtml(getOrderStatusArabicLabel(ord.status))}</div>
+                </div>
+            </div>
+
+            ${eventHtml}
+
+            <!-- Customer & Team Grid -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; font-size: 12px;">
+                <div style="border: 1px solid #cbd5e1; border-radius: 12px; padding: 12px 14px; background: #f8fafc; line-height: 1.85;">
+                    <div style="font-weight: 900; color: #23261f; border-bottom: 1px solid #e2e8f0; padding-bottom: 5px; margin-bottom: 6px; font-size: 13px;">👤 بيانات العميل والتوصيل</div>
+                    <div><strong>العميل:</strong> ${escapeHtml(ord.customer_name || '-')} (<span style="font-family: monospace;">${escapeHtml(ord.customer_phone || '-')}</span>)</div>
+                    <div><strong>المستلم:</strong> ${escapeHtml(ord.recipient_name || ord.customer_name || '-')} (<span style="font-family: monospace;">${escapeHtml(ord.recipient_phone || ord.customer_phone || '-')}</span>)</div>
+                    <div><strong>العنوان:</strong> ${escapeHtml(ord.recipient_address || 'استلام من المحل')}</div>
+                    <div><strong>موعد التسليم:</strong> <span style="font-weight: 800; color: #3f4437;">${escapeHtml(ord.delivery_date || '-')} (${escapeHtml(ord.delivery_time_slot || 'غير محدد')})</span></div>
+                </div>
+
+                <div style="border: 1px solid #cbd5e1; border-radius: 12px; padding: 12px 14px; background: #f8fafc; line-height: 1.85;">
+                    <div style="font-weight: 900; color: #23261f; border-bottom: 1px solid #e2e8f0; padding-bottom: 5px; margin-bottom: 6px; font-size: 13px;">🌸 فريق العمل ومواصفات التنسيق</div>
+                    <div><strong>منسّق الورد:</strong> <span style="color: #6b21a8; font-weight: 800;">${escapeHtml(ord.florist_name || 'لم يُسند بعد')}</span></div>
+                    <div><strong>مندوب التوصيل:</strong> <span style="color: #3730a3; font-weight: 800;">${escapeHtml(ord.driver_name || 'لم يُعيّن بعد')}</span></div>
+                    <div><strong>ألوان الورد والتغليف:</strong> <span style="color: #be123c; font-weight: 800;">${escapeHtml(ord.flower_colors || 'حسب التنسيق العام')}</span></div>
+                    <div><strong>تصنيف الطلب:</strong> ${isLargeEvent ? 'طلب خاص / مناسبة ✨' : 'طلب يومي 🌸'}</div>
+                </div>
+            </div>
+
+            <!-- Items Table -->
+            <div style="margin-bottom: 14px;">
+                <div style="font-weight: 900; color: #23261f; font-size: 13px; margin-bottom: 6px;">💐 مكونات وبنود الطلب</div>
+                <table style="width: 100%; border-collapse: collapse; font-size: 12px; border: 1px solid #cbd5e1; border-radius: 10px; overflow: hidden;">
+                    <thead>
+                        <tr style="background: #4c5143; color: #ffffff;">
+                            <th style="padding: 8px 10px; text-align: right;">الصنف / تفاصيل الورد</th>
+                            <th style="padding: 8px 10px; text-align: center; width: 70px;">الكمية</th>
+                            ${!isFlorist ? `
+                                <th style="padding: 8px 10px; text-align: center; width: 120px;">سعر الوحدة</th>
+                                <th style="padding: 8px 10px; text-align: left; width: 120px;">الإجمالي</th>
+                            ` : ''}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${itemsRowsHtml}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Card Message & Notes -->
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; font-size: 12px; page-break-inside: avoid;">
+                <div style="background: #fff1f2; border: 1.5px solid #fda4af; border-radius: 12px; padding: 12px 14px;">
+                    <div style="font-weight: 900; color: #9f1239; margin-bottom: 5px;">💌 نص كرت الإهداء:</div>
+                    <div style="font-size: 13px; font-weight: 700; color: #4c0519; white-space: pre-wrap; line-height: 1.6;">${ord.card_message ? `« ${escapeHtml(ord.card_message)} »` : 'لا يوجد كرت إهداء'}</div>
+                </div>
+                <div style="background: #faf5ef; border: 1.5px solid #e0c4a4; border-radius: 12px; padding: 12px 14px;">
+                    <div style="font-weight: 900; color: #542f26; margin-bottom: 5px;">📝 ملاحظات التجهيز والطلب:</div>
+                    <div style="font-size: 12px; font-weight: 600; color: #334155; white-space: pre-wrap; line-height: 1.6;">${ord.notes ? escapeHtml(ord.notes) : 'لا توجد ملاحظات إضافية'}</div>
+                </div>
+            </div>
+
+            ${refsHtml}
+            ${materialsHtml}
+            ${financialHtml}
+
+            <!-- Timeline -->
+            <div style="border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 14px; background: #f8fafc; font-size: 11px; page-break-inside: avoid;">
+                <div style="font-weight: 800; color: #334155; margin-bottom: 6px;">⏱️ سجل التوقيتات ومراحل التنفيذ</div>
+                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px;">
+                    <div><strong>1. الاستلام:</strong><br><span style="font-family: monospace;">${escapeHtml(receivedAtStr)}</span></div>
+                    <div><strong>2. بدء التنسيق:</strong><br><span style="font-family: monospace;">${escapeHtml(prepStartStr)}</span></div>
+                    <div><strong>3. الانتهاء:</strong><br><span style="font-family: monospace;">${escapeHtml(preparedStr)}</span></div>
+                    <div><strong>4. التسليم:</strong><br><span style="font-family: monospace;">${escapeHtml(deliveredStr)}</span></div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+function triggerOrderDetailsPrint(ord) {
+    renderOrderDetailsPrintSheet(ord);
+    document.body.classList.add('printing-order-details');
+
+    const cleanup = () => {
+        document.body.classList.remove('printing-order-details');
+        window.removeEventListener('afterprint', cleanup);
+    };
+    window.addEventListener('afterprint', cleanup);
+
+    // Wait briefly for images inside the print sheet to load (max 700ms)
+    const sheet = document.getElementById('printable-order-detail-sheet');
+    const imgs = sheet ? Array.from(sheet.querySelectorAll('img')) : [];
+    const imgPromises = imgs.map(img => {
+        if (img.complete) return Promise.resolve();
+        return new Promise(resolve => {
+            img.onload = resolve;
+            img.onerror = resolve;
+            setTimeout(resolve, 700);
+        });
+    });
+
+    Promise.all(imgPromises).then(() => {
+        setTimeout(() => {
+            window.print();
+            setTimeout(cleanup, 1500);
+        }, 80);
+    });
+}
+
+async function printOrderDetails(orderId) {
+    try {
+        if (currentDetailOrderData && currentDetailOrderData.id === orderId) {
+            triggerOrderDetailsPrint(currentDetailOrderData);
+            return;
+        }
+        const res = await fetch(`/api/orders/${orderId}`);
+        if (!res.ok) {
+            alert("تعذر جلب تفاصيل الطلب للطباعة");
+            return;
+        }
+        const ord = await res.json();
+        triggerOrderDetailsPrint(ord);
+    } catch (err) {
+        console.error("Print order details error:", err);
+        alert("حدث خطأ أثناء تجهيز ورقة طباعة تفاصيل الطلب");
+    }
+}
+window.printOrderDetails = printOrderDetails;
+
+async function printCurrentOrderDetails() {
+    if (currentDetailOrderData) {
+        triggerOrderDetailsPrint(currentDetailOrderData);
+    } else if (currentDetailOrderId) {
+        await printOrderDetails(currentDetailOrderId);
+    }
+}
+window.printCurrentOrderDetails = printCurrentOrderDetails;
 
 function addOrderItemRow(defaultName = '', defaultPrice = '', defaultQty = 1) {
     const container = document.getElementById('order-items-rows');

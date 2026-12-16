@@ -152,8 +152,35 @@
             }
 
             /* Hide everything outside modal when printing invoice */
-            body > *:not(#modal-invoice-detail) {
+            body:not(.printing-order-details) > *:not(#modal-invoice-detail) {
                 display: none !important;
+            }
+
+            /* Order Details A4 Print Mode */
+            body.printing-order-details > *:not(#printable-order-detail-sheet) {
+                display: none !important;
+            }
+
+            body.printing-order-details #printable-order-detail-sheet {
+                display: block !important;
+                position: static !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                height: auto !important;
+                margin: 0 auto !important;
+                padding: 0 !important;
+                background: #ffffff !important;
+                color: #1e293b !important;
+                overflow: visible !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
+            }
+
+            body.printing-order-details #printable-order-detail-sheet * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+                color-adjust: exact !important;
             }
 
             #modal-invoice-detail {
@@ -2574,9 +2601,15 @@
                         <p class="text-xs text-olive-700/70">سجل مراحل وتوقيتات تنفيذ الطلب</p>
                     </div>
                 </div>
-                <button onclick="closeModal('modal-order-detail')" class="w-8 h-8 rounded-full bg-cream-200 hover:bg-cream-300 flex items-center justify-center text-olive-800 transition-all cursor-pointer">
-                    <i data-lucide="x" class="w-4 h-4"></i>
-                </button>
+                <div class="flex items-center gap-2 no-print">
+                    <button type="button" onclick="printCurrentOrderDetails()" class="px-3 py-1.5 bg-olive-800 hover:bg-olive-900 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs" title="طباعة تفاصيل الطلب">
+                        <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+                        <span>طباعة التفاصيل 🖨️</span>
+                    </button>
+                    <button onclick="closeModal('modal-order-detail')" class="w-8 h-8 rounded-full bg-cream-200 hover:bg-cream-300 flex items-center justify-center text-olive-800 transition-all cursor-pointer">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
             </div>
 
             <div class="flex-1 overflow-y-auto p-5 md:p-6 space-y-6">
@@ -2820,14 +2853,23 @@
                             <span>حذف الطلب 🗑️</span>
                         </button>
                     </div>
-                    <button type="button" id="btn-detail-print-order" onclick="handlePrintFromDetailModal()" class="px-3.5 py-2 bg-olive-800 hover:bg-olive-900 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs">
-                        <i data-lucide="printer" class="w-4 h-4"></i>
-                        <span>عرض الفاتورة 📄</span>
-                    </button>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button type="button" id="btn-detail-print-details" onclick="printCurrentOrderDetails()" class="px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs">
+                            <i data-lucide="printer" class="w-4 h-4"></i>
+                            <span>طباعة تفاصيل الطلب 🖨️</span>
+                        </button>
+                        <button type="button" id="btn-detail-print-order" onclick="handlePrintFromDetailModal()" class="px-3.5 py-2 bg-olive-800 hover:bg-olive-900 text-white rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs">
+                            <i data-lucide="receipt" class="w-4 h-4"></i>
+                            <span>عرض الفاتورة 📄</span>
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
+
+    <!-- DEDICATED PRINT SHEET FOR ORDER DETAILS (ورقة طباعة تفاصيل الطلب A4) -->
+    <div id="printable-order-detail-sheet" class="hidden" dir="rtl"></div>
 
     <!-- MODAL: FLORIST COMPLETE WORK & UPLOAD PHOTO (رفع صورة المنتج بعد التجهيز للمنسق) -->
     <div id="modal-florist-complete-work" class="fixed inset-0 bg-olive-950/70 backdrop-blur-sm z-[75] hidden flex items-center justify-center p-4">
@@ -4820,9 +4862,9 @@
     </nav>
 
     <!-- Multilingual i18n Engine (Arabic / English / Bengali) -->
-    <script src="/static/js/i18n.js?v=20261201_work_hours_v9"></script>
+    <script src="/static/js/i18n.js?v=20261216_print_order_details_v10"></script>
     <!-- Application Script with Cache Buster -->
-    <script src="/static/js/app.js?v=20261201_work_hours_v9"></script>
+    <script src="/static/js/app.js?v=20261216_print_order_details_v10"></script>
     <script>
     // Inline guarantee for Daily Report modal opening in case of browser cache
     window.openNewDailyReportModal = function() {
